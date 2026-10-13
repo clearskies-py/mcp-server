@@ -313,6 +313,7 @@ REFERENCE_CONCEPTS = {
         | `url` | str | `""` | URL path for the endpoint |
         | `authentication` | Authentication | `None` | Authentication handler |
         | `authorization` | Authorization | `None` | Authorization handler |
+        | `input_errors_status_code` | int | `200` | HTTP status for `InputErrors` responses, e.g. `422` (100–599; `RestfulApi` forwards it to its children, `EndpointGroup` does not) |
 
         ## RestfulApi
 
@@ -324,8 +325,8 @@ REFERENCE_CONCEPTS = {
             url="users",                         # URL path
             readable_column_names=["id", "name", "email"],  # Required: columns in responses
             writeable_column_names=["name", "email"],       # Required: columns client can set
-            searchable_column_names=["name", "email"],      # Required: columns for search
-            sortable_column_names=["name", "created_at"],   # Required: columns for sorting
+            searchable_column_names=["name", "email"],      # Required (may be []): columns for search
+            sortable_column_names=["name", "created_at"],   # Required (may be []): columns for sorting
             default_sort_column_name="name",     # Required: default sort column
             default_sort_direction="ASC",        # "ASC" or "DESC"
             default_limit=20,                    # Default page size
@@ -339,7 +340,7 @@ REFERENCE_CONCEPTS = {
         - `GET /users` - List all users
         - `GET /users/{id}` - Get single user
         - `POST /users` - Create user
-        - `PUT /users/{id}` - Update user
+        - `PATCH /users/{id}` - Update user
         - `DELETE /users/{id}` - Delete user
 
         ## List
@@ -414,7 +415,7 @@ REFERENCE_CONCEPTS = {
         ```
 
         **Generated Routes:**
-        - `PUT /users/{id}` - Update user
+        - `PATCH /users/{id}` - Update user
 
         ## Delete
 
@@ -446,9 +447,13 @@ REFERENCE_CONCEPTS = {
             to_call=my_handler,
             url="custom",
             request_methods=["POST"],                  # HTTP methods
+            status_code=201,                           # success status (default 200)
             authentication=None,
         )
         ```
+
+        Return `clearskies.endpoints.CallableResponse(data, status_code=409, headers={...})`
+        from the callable to choose the status and headers per request.
 
         **Generated Routes:**
         - `POST /custom` - Custom handler
@@ -572,7 +577,7 @@ REFERENCE_CONCEPTS = {
         # ✅ Batch load
         orders = list(orders_model.where("status=pending"))
         user_ids = [o.user_id for o in orders]
-        users = {u.id: u for u in users_model.where(f"id in {','.join(user_ids)}")}
+        users = {u.id: u for u in users_model.where(f"id IN ({','.join(user_ids)})")}
         for order in orders:
             print(users.get(order.user_id).name)
         ```
@@ -928,10 +933,8 @@ REFERENCE_CONCEPTS = {
             if not search:
                 return {"users": []}
 
-            # Search multiple fields
-            query = users.where(
-                f"name LIKE '%{search}%' OR email LIKE '%{search}%'"
-            ).limit(20)
+            # where() conditions are ANDed (no OR); don't quote values
+            query = users.where(f"name like %{search}%").limit(20)
 
             return {
                 "users": [u.to_dict() for u in query]

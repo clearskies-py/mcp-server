@@ -596,10 +596,11 @@ ADVANCED_CONCEPTS = {
         with `SecretBearer(secret_key=...)`, its `get()` must accept `refresh`, `json_path`, and
         `kind` keyword arguments, because `SecretBearer` always passes them.
 
-        Note: in clearskies-aws 2.1.2, `SecretsManager.get()` and `ParameterStore.get()` do not
-        accept those arguments, so combining them with `SecretBearer(secret_key=...)` raises
-        `TypeError`. Call their `get()` directly, or wrap them in a subclass that accepts the extra
-        keyword arguments.
+        Note: clear-skies-aws 2.1.2 and earlier raise `TypeError` when `SecretsManager` or
+        `ParameterStore` is used with `SecretBearer(secret_key=...)`, because their `get()` does
+        not accept those arguments. This is fixed in the next release (which adds `json_path`
+        support). Until then, call their `get()` directly or wrap them in a subclass that accepts
+        the extra keyword arguments.
 
         ## Best Practices
 

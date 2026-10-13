@@ -224,7 +224,7 @@ def generate_endpoint(
     ]
     missing = [name for name in required if name not in provided]
     if missing:
-        return f"Error: {endpoint_type} requires {', '.join(missing)} (pass non-empty values)."
+        return f"Error: {endpoint_type} requires {', '.join(missing)}."
 
     parts = []
     parts.append(f"clearskies.endpoints.{endpoint_type}(")

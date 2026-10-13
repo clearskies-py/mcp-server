@@ -62,105 +62,58 @@ def example_error_handling() -> str:
         class ExternalServiceError(Exception):
             pass
 
-        def process_order(
-            products: Product,
-            request_data: dict,
-            input_output,
-        ):
+        def charge_payment(product, quantity: int) -> None:
+            pass  # call the payment provider; raise ExternalServiceError on failure
+
+        def process_order(products: Product, request_data: dict):
+            product_id = request_data.get("product_id")
+            quantity = request_data.get("quantity", 0)
+
+            # Input validation: InputErrors -> "input_errors" response,
+            # with the endpoint's input_errors_status_code (400 below)
+            errors = {}
+            if not product_id:
+                errors["product_id"] = "Product ID is required"
+            if not isinstance(quantity, int) or quantity <= 0:
+                errors["quantity"] = "Quantity must be a positive number"
+            if errors:
+                raise clearskies.exceptions.InputErrors(errors)
+
+            # 404 via the matching exception
+            product = products.find(f"id={product_id}")
+            if not product:
+                raise clearskies.exceptions.NotFound(f"Product {product_id} not found")
+
             try:
-                product_id = request_data.get("product_id")
-                quantity = request_data.get("quantity", 0)
-
-                # Input validation
-                errors = {}
-                if not product_id:
-                    errors["product_id"] = "Product ID is required"
-                if not quantity or quantity <= 0:
-                    errors["quantity"] = "Quantity must be a positive number"
-
-                if errors:
-                    return input_output.respond_json(
-                        {
-                            "status": "input_errors",
-                            "error": "",
-                            "data": [],
-                            "pagination": {},
-                            "input_errors": errors,
-                        },
-                        400,
-                    )
-
-                # Find product
-                product = products.find(f"id={product_id}")
-                if not product:
-                    return input_output.respond_json(
-                        {
-                            "status": "client_error",
-                            "error": f"Product {product_id} not found",
-                            "data": [],
-                            "pagination": {},
-                            "input_errors": {},
-                        },
-                        404,
-                    )
-
-                # Check stock
                 if product.stock < quantity:
                     raise InsufficientStockError(product_id, quantity, product.stock)
-
-                # Process order (simulated)
-                new_stock = product.stock - quantity
-                product.save({"stock": new_stock})
-
-                return {
-                    "status": "success",
-                    "data": {
-                        "order_id": "ord_" + product_id[:8],
-                        "product_id": product_id,
-                        "quantity": quantity,
-                        "total": product.price * quantity,
-                        "remaining_stock": new_stock,
-                    },
-                }
-
+                charge_payment(product, quantity)
             except InsufficientStockError as e:
                 logger.warning(f"Insufficient stock: {e}")
-                return input_output.respond_json(
-                    {
-                        "status": "client_error",
-                        "error": f"Insufficient stock. Requested: {e.requested}, Available: {e.available}",
-                        "data": [],
-                        "pagination": {},
-                        "input_errors": {},
-                    },
-                    409,  # Conflict
+                # No exception maps to 409: return a CallableResponse instead
+                return clearskies.endpoints.CallableResponse(
+                    {"error": f"Insufficient stock. Requested: {e.requested}, Available: {e.available}"},
+                    status_code=409,
                 )
-
             except ExternalServiceError as e:
                 logger.error(f"External service error: {e}")
-                return input_output.respond_json(
-                    {
-                        "status": "failure",
-                        "error": "Payment service temporarily unavailable. Please try again.",
-                        "data": [],
-                        "pagination": {},
-                        "input_errors": {},
-                    },
-                    503,  # Service Unavailable
+                return clearskies.endpoints.CallableResponse(
+                    {"error": "Payment service temporarily unavailable. Please try again."},
+                    status_code=503,
+                    headers={"retry-after": "30"},
                 )
 
-            except Exception as e:
-                logger.exception(f"Unexpected error processing order: {e}")
-                return input_output.respond_json(
-                    {
-                        "status": "failure",
-                        "error": "An unexpected error occurred. Please try again later.",
-                        "data": [],
-                        "pagination": {},
-                        "input_errors": {},
-                    },
-                    500,
-                )
+            new_stock = product.stock - quantity
+            product.save({"stock": new_stock})
+
+            # Any other exception is not caught by clearskies and propagates to the server (500)
+            return {
+                "order_id": "ord_" + product_id[:8],
+                "product_id": product_id,
+                "quantity": quantity,
+                "total": product.price * quantity,
+                "remaining_stock": new_stock,
+            }
 
         wsgi = clearskies.contexts.WsgiRef(
             clearskies.EndpointGroup(
@@ -178,7 +131,8 @@ def example_error_handling() -> str:
                         process_order,
                         url="orders",
                         request_methods=["POST"],
-                        model_class=Product,
+                        status_code=201,
+                        input_errors_status_code=400,
                     ),
                 ],
             ),
@@ -209,7 +163,7 @@ def example_error_handling() -> str:
             }
         }
 
-        # Place an order
+        # Place an order (HTTP 201)
         $ curl 'http://localhost:8080/orders' \\
             -d '{"product_id": "abc123...", "quantity": 5}' | jq
         {
@@ -272,7 +226,17 @@ def example_error_handling() -> str:
         ### Business Logic Errors
 
         ```bash
-        # Product not found
+        # Missing quantity (HTTP 400, from input_errors_status_code=400)
+        $ curl 'http://localhost:8080/orders' -d '{"product_id": "abc123..."}' | jq
+        {
+            "status": "input_errors",
+            "error": "",
+            "data": [],
+            "pagination": {},
+            "input_errors": {"quantity": "Quantity must be a positive number"}
+        }
+
+        # Product not found (HTTP 404)
         $ curl 'http://localhost:8080/orders' \\
             -d '{"product_id": "nonexistent", "quantity": 5}' | jq
         {
@@ -283,36 +247,23 @@ def example_error_handling() -> str:
             "input_errors": {}
         }
 
-        # Insufficient stock
+        # Insufficient stock (HTTP 409). CallableResponse data is still wrapped
+        # in the standard response, so the error details live in "data".
         $ curl 'http://localhost:8080/orders' \\
             -d '{"product_id": "abc123...", "quantity": 1000}' | jq
         {
-            "status": "client_error",
-            "error": "Insufficient stock. Requested: 1000, Available: 95",
-            "data": [],
-            "pagination": {},
-            "input_errors": {}
-        }
-        ```
-
-        ### Server Errors
-
-        ```bash
-        # External service failure (returns 503)
-        # (This would happen if the payment service was down)
-        {
-            "status": "failure",
-            "error": "Payment service temporarily unavailable. Please try again.",
-            "data": [],
+            "status": "success",
+            "error": "",
+            "data": {"error": "Insufficient stock. Requested: 1000, Available: 95"},
             "pagination": {},
             "input_errors": {}
         }
 
-        # Unexpected error (returns 500)
+        # Payment service down (HTTP 503, Retry-After: 30)
         {
-            "status": "failure",
-            "error": "An unexpected error occurred. Please try again later.",
-            "data": [],
+            "status": "success",
+            "error": "",
+            "data": {"error": "Payment service temporarily unavailable. Please try again."},
             "pagination": {},
             "input_errors": {}
         }

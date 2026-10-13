@@ -18,7 +18,7 @@ DATA_CONCEPTS = {
         # String conditions
         users.where("name=Bob")
         users.where("age>=18")
-        users.where("status in pending,approved")
+        users.where("status IN (pending,approved)")
         users.where("email is not null")
 
         # Type-safe conditions via column methods
@@ -28,6 +28,11 @@ DATA_CONCEPTS = {
 
         ## Supported Operators
         `=`, `!=`, `<=>`, `<=`, `>=`, `>`, `<`, `in`, `is null`, `is not null`, `like`
+
+        `IN` takes a parenthesized list: `status IN (pending,approved)`. `like` / `not like`
+        use SQL semantics, and MemoryBackend emulates them: `%` and `_` wildcards, `\\`
+        escapes them, the pattern must match the whole value, matching is case-insensitive,
+        and NULL never matches.
 
         ## Chaining
 
@@ -488,7 +493,7 @@ DATA_CONCEPTS = {
 
         ```python
         # Instead of loading each user's orders separately
-        orders = order_model.where(f"user_id in {','.join(user_ids)}")
+        orders = order_model.where(f"user_id IN ({','.join(user_ids)})")
         orders_by_user = {}
         for order in orders:
             orders_by_user.setdefault(order.user_id, []).append(order)

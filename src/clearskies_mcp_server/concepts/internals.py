@@ -80,39 +80,34 @@ INTERNALS_CONCEPTS = {
         New instance every time it's requested:
 
         ```python
-        # Using factory functions for transient dependencies
-        def create_uuid():
-            return str(uuid.uuid4())
+        class RequestIds(clearskies.di.AdditionalConfig):
+            def provide_request_id(self):
+                return str(uuid.uuid4())
 
-        cli = clearskies.contexts.Cli(
-            my_function,
-            bindings={"request_id": create_uuid},  # Factory called each time
-        )
+            def can_cache(self, name, di, context):
+                return False  # build a new value every time
+
+        cli = clearskies.contexts.Cli(my_function, additional_configs=[RequestIds()])
         ```
 
         ## Factory Functions
 
-        Use factory functions for complex initialization:
+        A plain function in `bindings` is injected as-is (not called). For complex
+        initialization, use an `AdditionalConfig` with `provide_<name>` methods (their
+        arguments are injected too):
 
         ```python
-        def create_database_connection():
-            return pymysql.connect(
-                host=os.environ["DB_HOST"],
-                user=os.environ["DB_USER"],
-                password=os.environ["DB_PASSWORD"],
-                database=os.environ["DB_NAME"],
-            )
+        class DatabaseConfig(clearskies.di.AdditionalConfig):
+            def provide_cursor(self, environment):
+                # must return a clearskies cursor, not a pymysql/sqlite3 one
+                return clearskies.cursors.Mysql(
+                    hostname=environment.get("DB_HOST"),
+                    username=environment.get("DB_USER"),
+                    password=environment.get("DB_PASSWORD"),
+                    database=environment.get("DB_NAME"),
+                )
 
-        def create_cursor(connection):
-            return connection.cursor()
-
-        cli = clearskies.contexts.Cli(
-            my_function,
-            bindings={
-                "connection": create_database_connection,
-                "cursor": create_cursor,
-            },
-        )
+        cli = clearskies.contexts.Cli(my_function, additional_configs=[DatabaseConfig()])
         ```
 
         ## Circular Dependency Detection
@@ -474,7 +469,7 @@ INTERNALS_CONCEPTS = {
         user_ids = [order.user_id for order in orders]
         users_by_id = {
             user.id: user
-            for user in users_model.where(f"id in {','.join(user_ids)}")
+            for user in users_model.where(f"id IN ({','.join(user_ids)})")
         }
         for order in orders:
             user = users_by_id.get(order.user_id)
@@ -890,7 +885,7 @@ INTERNALS_CONCEPTS = {
 
         | Exception | HTTP status | `status` field |
         |-----------|-------------|----------------|
-        | `InputErrors({"field": "msg"})` | 200 | `input_errors` |
+        | `InputErrors({"field": "msg"})` | 200 (set `input_errors_status_code`) | `input_errors` |
         | `ClientError("msg")` | 400 | `client_error` |
         | `Authentication("msg")` | 401 | `client_error` |
         | `Authorization("msg")` | 403 | `client_error` |
@@ -908,10 +903,11 @@ INTERNALS_CONCEPTS = {
             return {"created": True}
         ```
 
-        A `Callable` cannot pick its own success status code (e.g. 201) or return
-        409/5xx: never return `input_output.respond(...)` from it, since the result
-        gets wrapped again with status 200. For full control write a custom endpoint
-        class whose `handle()` returns `input_output.respond(body, status_code)`.
+        Set a fixed success status with `Callable(..., status_code=201)`. To choose
+        the status/headers per request, return
+        `clearskies.endpoints.CallableResponse(data, status_code=409, headers={...})`
+        (`data` is still wrapped in the standard response). Never return
+        `input_output.respond(...)` from a callable: it gets wrapped again.
 
         ### Response Headers
 
@@ -1647,37 +1643,53 @@ INTERNALS_CONCEPTS = {
                 "name": "Name must be at least 3 characters",
             })
 
-        # HTTP 200 (yes, 200)
+        # HTTP 200 by default
         # {"status": "input_errors", "input_errors": {"email": ..., "name": ...}, ...}
         ```
+
+        Pass `input_errors_status_code=422` (or 400) to any endpoint to change the
+        status of input-error responses. `RestfulApi` forwards it to its child
+        endpoints; a plain `EndpointGroup` does not.
 
         ## HTTP Status Codes
 
         | Status | How |
         |--------|-----|
         | 200 | return data |
+        | 201 (or any fixed success code) | `Callable(my_endpoint, status_code=201)` |
         | 400 | `raise clearskies.exceptions.ClientError("Invalid request")` |
         | 401 | `raise clearskies.exceptions.Authentication("Unauthorized")` |
         | 403 | `raise clearskies.exceptions.Authorization("Forbidden")` |
         | 404 | `raise clearskies.exceptions.NotFound("Not found")` |
-        | 302 / 307 | `MovedPermanently(url)` / `MovedTemporarily(url)` (the Location header is malformed in 2.1.14; avoid) |
-        | other (201, 409, 5xx) | not available from a `Callable`; see below |
+        | 422 (input errors) | `raise InputErrors(...)` + endpoint `input_errors_status_code=422` |
+        | 301 / 307 | `raise MovedPermanently(url)` / `MovedTemporarily(url)` (sets `Location`) |
+        | per request (409, 429, 5xx) | return `clearskies.endpoints.CallableResponse(data, status_code=409)` |
 
         Uncaught exceptions are not converted: they propagate to the context/server.
         Never return `input_output.respond(...)` from a `Callable`: its return value
-        is treated as data and wrapped again with status 200.
+        is treated as data and wrapped again.
 
         ### Custom Status Codes
 
-        Write a small endpoint class and call `respond(body, status_code)` yourself:
+        A fixed success status:
 
         ```python
-        class Conflict(clearskies.endpoints.Callable):
-            def handle(self, input_output):
-                return self.respond_json(
-                    input_output, {"status": "client_error", "error": "Email already exists"}, 409
-                )
+        endpoint = clearskies.endpoints.Callable(create_thing, request_methods=["POST"], status_code=201)
         ```
+
+        A status chosen per request (headers are optional):
+
+        ```python
+        def create_thing(request_data, things: Thing):
+            if things.find(f"name={request_data['name']}"):
+                return clearskies.endpoints.CallableResponse(
+                    {"message": "Name already exists"}, status_code=409, headers={"x-reason": "duplicate"}
+                )
+            return things.create(request_data).id
+        ```
+
+        `data` is still wrapped in the standard response (the `status` field stays
+        `"success"`), so put error details in `data`.
 
         ## Response Headers
 
@@ -1719,8 +1731,9 @@ INTERNALS_CONCEPTS = {
 
         ## Non-JSON Responses (CSV, text, XML, downloads)
 
-        Use `return_standard_response=False`: the return value is sent as-is with
-        status 200. Set the content type via `input_output.response_headers` (the
+        Use `return_standard_response=False`: the return value is sent as-is, with
+        the endpoint's `status_code` (or a returned `CallableResponse`'s status and
+        headers). Set the content type via `input_output.response_headers` (the
         endpoint's `response_headers` option is not applied on this path).
 
         ```python

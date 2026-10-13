@@ -42,23 +42,19 @@ DEVEX_CONCEPTS = {
 
         ### 2. Backend Not Connected
 
-        **Symptom:** `AttributeError: 'NoneType' object has no attribute 'cursor'`
+        **Symptom:** connection errors, or `TypeError: CursorBackend expected the 'cursor'
+        dependency to be a clearskies cursor ...`
 
         **Causes:**
-        - Cursor not injected into context
-        - Connection not established
+        - The `DATABASE_*` environment variables used by the default cursor are not set
+        - A raw DB-API cursor/connection (pymysql, sqlite3) was bound as `cursor`
 
         **Solutions:**
         ```python
-        # ✅ Ensure cursor is provided
-        import pymysql
-
-        connection = pymysql.connect(...)
-        cursor = connection.cursor()
-
+        # ✅ Bind a clearskies cursor, not a driver cursor
         cli = clearskies.contexts.Cli(
             my_function,
-            bindings={"cursor": cursor},
+            bindings={"cursor": clearskies.cursors.Mysql(hostname="localhost", database="myapp")},
         )
         ```
 
@@ -208,7 +204,7 @@ DEVEX_CONCEPTS = {
         # ✅ Batch load relationships
         orders = list(orders_model.where("status=pending"))
         user_ids = [o.user_id for o in orders]
-        users = {u.id: u for u in users_model.where(f"id in {','.join(user_ids)}")}
+        users = {u.id: u for u in users_model.where(f"id IN ({','.join(user_ids)})")}
 
         for order in orders:
             user = users.get(order.user_id)
@@ -608,25 +604,26 @@ DEVEX_CONCEPTS = {
         | Exception | Raise it when | Endpoint response |
         |-----------|---------------|-------------------|
         | `ClientError` | The request is bad | 400, `status: "client_error"`, `error: str(e)` |
-        | `InputErrors(errors)` | Fields are invalid | **200**, `status: "input_errors"`, `input_errors: errors` |
+        | `InputErrors(errors)` | Fields are invalid | **200** by default (`input_errors_status_code`), `status: "input_errors"`, `input_errors: errors` |
         | `Authentication` | The caller is not authenticated | 401, `status: "client_error"` |
         | `Authorization` | The caller may not do this | 403, `status: "client_error"` |
         | `NotFound` | A record or resource is missing | 404, `status: "client_error"` |
-        | `MovedPermanently(location)` | The resource moved | 302, `status: "redirect"` |
-        | `MovedTemporarily(location)` | The resource moved for now | 307, `status: "redirect"` |
+        | `MovedPermanently(location)` | The resource moved | 301, `Location` header, HTML meta-refresh body |
+        | `MovedTemporarily(location)` | The resource moved for now | 307, `Location` header, HTML meta-refresh body |
         | `MissingDependency` | (Raised by the DI container) | Not caught: propagates |
 
         Notes:
 
         - `InputErrors` takes a dict of `{field_name: message}`, stored on `e.errors`.
-        - Endpoints catch `ClientError` and `InputErrors` only around request handling;
-          the other five are also caught during the authentication/authorization step.
-        - In 2.1.14 the redirect response body does not include the location, and
-          no `Location` header is set.
+        - `str(e)` / `e.location` of a redirect exception is the target URL.
+        - Endpoints catch all of the above except `MissingDependency` around request
+          handling; during the authentication/authorization step `ClientError` and
+          `InputErrors` are not caught.
         - `MissingDependency` is raised when the DI container cannot build a
           requested name (no class, binding, or dependency is configured).
         - Contexts also catch everything above except `InputErrors` and
-          `MissingDependency`, with plain-text responses and the same status codes.
+          `MissingDependency` from a bare callable, with plain-text responses and the
+          same status codes (a redirect's body is the location).
 
         ## Raising Exceptions in Endpoints
 

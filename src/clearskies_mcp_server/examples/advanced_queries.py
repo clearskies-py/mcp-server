@@ -104,7 +104,7 @@ def example_advanced_queries() -> str:
             print(f"Users created in 2024: {recent_users.count()}")
 
             # IN operator
-            target_countries = users.where("country in US,CA,UK")
+            target_countries = users.where("country IN (US,CA,UK)")
             print(f"Users in US/CA/UK: {target_countries.count()}")
 
             # NULL checks
@@ -350,7 +350,7 @@ def example_advanced_queries() -> str:
             if user_ids:
                 user_map = {
                     u.id: u
-                    for u in users.where(f"id in {','.join(user_ids)}")
+                    for u in users.where(f"id IN ({','.join(user_ids)})")
                 }
                 for order in order_list:
                     user = user_map.get(order.user_id)
@@ -419,9 +419,9 @@ def example_advanced_queries() -> str:
         |---------|----------|---------|
         | `where("col=val")` | Exact match | `users.where("status=active")` |
         | `where("col>val")` | Comparison | `orders.where("amount>100")` |
-        | `where("col in a,b,c")` | Multiple values | `users.where("country in US,CA")` |
+        | `where("col IN (a,b,c)")` | Multiple values | `users.where("country IN (US,CA)")` |
         | `where("col is null")` | NULL check | `users.where("last_login is null")` |
-        | `where("col like %x")` | Pattern match | `users.where("email like %@gmail.com")` |
+        | `where("col like %x")` | Pattern match (SQL `%`/`_`; MemoryBackend matches case-insensitively) | `users.where("email like %@gmail.com")` |
         | `sort_by("col", "asc")` | Sorting | `users.sort_by("name", "asc")` |
         | `limit(n)` | Limit results | `orders.limit(10)` |
         | `pagination(start=n)` | Offset pagination | `users.limit(10).pagination(start=20)` |

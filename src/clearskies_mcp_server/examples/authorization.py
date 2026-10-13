@@ -39,8 +39,7 @@ def example_authorization() -> str:
                 tenant_id = authorization_data.get("tenant_id")
 
                 if not tenant_id:
-                    # No tenant context - return empty results
-                    return model.where("1=0")
+                    raise clearskies.exceptions.Authorization("No tenant in token")  # 403
 
                 # Filter to only show tenant's resources
                 return model.where(f"tenant_id={tenant_id}")
@@ -99,7 +98,8 @@ def example_authorization() -> str:
                 }
 
                 allowed = clearance_levels.get(user_role, ["public"])
-                return model.where(f"classification in {','.join(allowed)}")
+                quoted = ",".join(f"'{level}'" for level in allowed)
+                return model.where(f"classification IN ({quoted})")
 
         # Create endpoint with different permissions for read vs write
         def create_document(
@@ -111,12 +111,12 @@ def example_authorization() -> str:
 
             # Only managers and admins can create documents
             if user_role not in ["manager", "admin"]:
-                return {"error": "Insufficient permissions"}, 403
+                raise clearskies.exceptions.Authorization("Insufficient permissions")  # 403
 
             # Admins can create any classification, managers up to confidential
             classification = request_data.get("classification", "internal")
             if user_role == "manager" and classification == "secret":
-                return {"error": "Managers cannot create secret documents"}, 403
+                raise clearskies.exceptions.Authorization("Managers cannot create secret documents")
 
             doc = documents.create(request_data)
             return {"id": doc.id, "title": doc.title, "classification": doc.classification}
@@ -124,6 +124,17 @@ def example_authorization() -> str:
         wsgi = clearskies.contexts.WsgiRef(
             clearskies.EndpointGroup(
                 endpoints=[
+                    # Listed first: the first matching endpoint wins, and "documents/create"
+                    # would otherwise be routed to the RestfulApi as a record id
+                    clearskies.endpoints.Callable(
+                        create_document,
+                        url="documents/create",
+                        request_methods=["POST"],
+                        model_class=Document,
+                        authentication=clearskies.authentication.Jwks(
+                            jwks_url="https://auth.example.com/.well-known/jwks.json",
+                        ),
+                    ),
                     clearskies.endpoints.RestfulApi(
                         url="documents",
                         model_class=Document,
@@ -136,15 +147,6 @@ def example_authorization() -> str:
                         searchable_column_names=["title", "classification"],
                         sortable_column_names=["title"],
                         default_sort_column_name="title",
-                    ),
-                    clearskies.endpoints.Callable(
-                        create_document,
-                        url="documents/create",
-                        request_methods=["POST"],
-                        model_class=Document,
-                        authentication=clearskies.authentication.Jwks(
-                            jwks_url="https://auth.example.com/.well-known/jwks.json",
-                        ),
                     ),
                 ],
             ),
@@ -184,50 +186,35 @@ def example_authorization() -> str:
             ):
                 user_id = authorization_data.get("sub")
 
-                # Users can see:
-                # 1. Their own profile
-                # 2. Public profiles
+                # where() conditions are ANDed (there is no OR/union), so pick one filter:
+                # authenticated users see their own profiles, others only public ones
                 if user_id:
-                    return model.where(f"user_id={user_id}").union(
-                        model.where("is_public=1")
-                    )
-                else:
-                    # Unauthenticated users only see public profiles
-                    return model.where("is_public=1")
+                    return model.where(f"user_id={user_id}")
+                return model.where("is_public=1")
 
         def update_profile(
             user_profiles: UserProfile,
             routing_data: dict,
             request_data: dict,
             authorization_data: dict,
-            input_output,
         ):
             profile_id = routing_data.get("id")
             user_id = authorization_data.get("sub")
 
             profile = user_profiles.find(f"id={profile_id}")
             if not profile:
-                return input_output.respond_json(
-                    {"status": "client_error", "error": "Profile not found"},
-                    404,
-                )
+                raise clearskies.exceptions.NotFound("Profile not found")  # 404
 
             # Only owner can update their profile
             if profile.user_id != user_id:
-                return input_output.respond_json(
-                    {"status": "client_error", "error": "Access denied"},
-                    403,
-                )
+                raise clearskies.exceptions.Authorization("Access denied")  # 403
 
             profile.save(request_data)
             return {
-                "status": "success",
-                "data": {
-                    "id": profile.id,
-                    "display_name": profile.display_name,
-                    "bio": profile.bio,
-                    "is_public": profile.is_public,
-                },
+                "id": profile.id,
+                "display_name": profile.display_name,
+                "bio": profile.bio,
+                "is_public": profile.is_public,
             }
 
         wsgi = clearskies.contexts.WsgiRef(
@@ -240,12 +227,13 @@ def example_authorization() -> str:
                             jwks_url="https://auth.example.com/.well-known/jwks.json",
                         ),
                         readable_column_names=["id", "display_name", "bio", "is_public"],
+                        sortable_column_names=["display_name"],
                         default_sort_column_name="display_name",
                     ),
                     clearskies.endpoints.Callable(
                         update_profile,
                         url="profiles/:id",
-                        request_methods=["PUT"],
+                        request_methods=["PATCH"],
                         model_class=UserProfile,
                         authentication=clearskies.authentication.Jwks(
                             jwks_url="https://auth.example.com/.well-known/jwks.json",
@@ -273,7 +261,7 @@ def example_authorization() -> str:
             -d '{"title": "New Doc", "content": "...", "classification": "internal"}'
 
         # Update own profile
-        curl -X PUT 'http://localhost:8080/profiles/<profile-id>' \\
+        curl -X PATCH 'http://localhost:8080/profiles/<profile-id>' \\
             -H 'Authorization: Bearer <jwt-token>' \\
             -d '{"display_name": "New Name", "bio": "Updated bio"}'
         ```

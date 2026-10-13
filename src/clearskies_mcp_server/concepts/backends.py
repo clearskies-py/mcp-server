@@ -213,7 +213,7 @@ BACKEND_CONCEPTS = {
         ## How It Works
 
         CursorBackend:
-        1. Receives a database cursor (or connection) via dependency injection
+        1. Receives a clearskies cursor (`clearskies.cursors.*`) via dependency injection
         2. Translates model operations into SQL queries
         3. Executes queries through the cursor
         4. Maps results back to model instances
@@ -252,20 +252,20 @@ BACKEND_CONCEPTS = {
 
         The cursor is typically injected via the context:
 
+        Bind a clearskies cursor (`clearskies.cursors.Mysql`, `Postgresql`, `Sqlite`, or a
+        `clearskies.cursors.from_environment` class). A raw DB-API cursor or connection
+        (pymysql, sqlite3, psycopg2) raises a clear `TypeError` when the backend first uses it.
+
         ```python
         import clearskies
-        import pymysql
 
-        # Create connection
-        connection = pymysql.connect(
-            host="localhost",
-            user="root",
+        cursor = clearskies.cursors.Mysql(
+            hostname="localhost",
+            username="app",
             password="password",
             database="myapp",
-            cursorclass=pymysql.cursors.DictCursor,
         )
 
-        # Register with context
         wsgi = clearskies.contexts.WsgiRef(
             clearskies.endpoints.RestfulApi(
                 url="users",
@@ -277,40 +277,13 @@ BACKEND_CONCEPTS = {
                 default_sort_column_name="name",
             ),
             bindings={
-                "cursor": connection.cursor(),
+                "cursor": cursor,
             },
         )
         ```
 
-        ### Via Connection Pool
-
-        For production, use connection pooling:
-
-        ```python
-        import clearskies
-        from sqlalchemy import create_engine
-        from sqlalchemy.pool import QueuePool
-
-        # Create engine with connection pool
-        engine = create_engine(
-            "mysql+pymysql://user:pass@localhost/myapp",
-            poolclass=QueuePool,
-            pool_size=5,
-            max_overflow=10,
-        )
-
-        # Get connection from pool
-        def get_cursor():
-            connection = engine.connect()
-            return connection
-
-        wsgi = clearskies.contexts.WsgiRef(
-            my_endpoint,
-            bindings={
-                "cursor": get_cursor,  # Factory function
-            },
-        )
-        ```
+        For other drivers or pooling, subclass `clearskies.cursors.Cursor` rather than
+        binding a driver's cursor directly.
 
         ## SQL Generation
 

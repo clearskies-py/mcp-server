@@ -48,13 +48,10 @@ def example_endpoint_group() -> str:
                 "published_posts": len(list(posts.where("status=published"))),
             }
 
-        def publish_post(posts: Post, routing_data: dict, input_output):
+        def publish_post(posts: Post, routing_data: dict):
             post = posts.find(f"id={routing_data['id']}")
             if not post:
-                return input_output.respond_json(
-                    {"status": "client_error", "error": "Post not found", "data": [], "pagination": {}, "input_errors": {}},
-                    404,
-                )
+                raise clearskies.exceptions.NotFound("Post not found")  # 404
             post.save({"status": "published"})
             return {"id": post.id, "status": post.status}
 
@@ -73,6 +70,13 @@ def example_endpoint_group() -> str:
                         searchable_column_names=["name", "email"],
                         default_sort_column_name="name",
                     ),
+                    # Listed before the posts RestfulApi: the first matching endpoint wins
+                    clearskies.endpoints.Callable(
+                        publish_post,
+                        url="posts/:id/publish",
+                        request_methods=["POST"],
+                        model_class=Post,
+                    ),
                     # Posts API
                     clearskies.endpoints.RestfulApi(
                         url="posts",
@@ -88,12 +92,6 @@ def example_endpoint_group() -> str:
                         get_stats,
                         url="stats",
                         model_class=User,
-                    ),
-                    clearskies.endpoints.Callable(
-                        publish_post,
-                        url="posts/:id/publish",
-                        request_methods=["POST"],
-                        model_class=Post,
                     ),
                 ],
             ),
