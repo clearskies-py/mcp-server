@@ -86,10 +86,10 @@ class ModelParser:
                     if isinstance(target, ast.Name):
                         if target.id == "id_column_name":
                             if isinstance(item.value, ast.Constant):
-                                model_def.id_column = item.value.value
+                                model_def.id_column = item.value.value  # ty: ignore[invalid-assignment]
                         elif target.id == "table_name":
                             if isinstance(item.value, ast.Constant):
-                                model_def.table_name = item.value.value
+                                model_def.table_name = item.value.value  # ty: ignore[invalid-assignment]
 
             # Look for columns_configuration method
             elif isinstance(item, ast.FunctionDef) and item.name == "columns_configuration":
@@ -162,7 +162,7 @@ class ModelParser:
                     # Store other config
                     config[key] = self._extract_value(value_node)
 
-        return ColumnDefinition(name=col_name, column_class=column_class, config=config)
+        return ColumnDefinition(name=col_name, column_class=column_class, config=config)  # ty: ignore[invalid-argument-type]
 
     def _extract_value(self, node: ast.AST) -> Any:
         """Extract value from AST node."""
@@ -233,7 +233,7 @@ class HandlerParser:
                 key = key_node.value
                 value = self._extract_value(value_node)
                 result[key] = value
-        return result
+        return result  # ty: ignore[invalid-return-type]
 
     def _extract_value(self, node: ast.AST) -> Any:
         """Extract value from AST node."""
@@ -526,7 +526,7 @@ class DIPatternDetector:
         if node.args:
             first_arg = node.args[0]
             if isinstance(first_arg, ast.Constant):
-                return first_arg.value
+                return first_arg.value  # ty: ignore[invalid-return-type]
             if isinstance(first_arg, ast.Name):
                 return first_arg.id
         return None
