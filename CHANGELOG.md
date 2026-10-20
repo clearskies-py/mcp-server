@@ -5,9 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.6] - 2026-10-20
+
+### Fixed
+- Make ty pass on all supported Python versions
+
 ## [1.1.5] - 2026-10-20
 
 ### Changed
+- Bump version to v1.1.5 by @github-actions[bot]
 - Update dependencies and require certifi 2026.10.19
 - Document clearskies 2.2.0 response and backend changes
 - Update clear-skies to 2.2.0
@@ -74,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## New Contributors
 * @github-actions[bot] made their first contribution
 * @ made their first contribution
+[1.1.6]: https://github.com/clearskies-py/mcp-server/compare/v1.1.5..v1.1.6
 [1.1.5]: https://github.com/clearskies-py/mcp-server/compare/v1.1.4..v1.1.5
 [1.1.4]: https://github.com/clearskies-py/mcp-server/compare/v1.1.3..v1.1.4
 [1.1.3]: https://github.com/clearskies-py/mcp-server/compare/v1.1.2..v1.1.3
