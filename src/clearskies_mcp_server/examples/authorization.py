@@ -124,8 +124,8 @@ def example_authorization() -> str:
         wsgi = clearskies.contexts.WsgiRef(
             clearskies.EndpointGroup(
                 endpoints=[
-                    # Listed first: the first matching endpoint wins, and "documents/create"
-                    # would otherwise be routed to the RestfulApi as a record id
+                    # The literal "documents/create" beats the RestfulApi's "documents/:id"
+                    # regardless of list order (pass route_in_order=True to use list order)
                     clearskies.endpoints.Callable(
                         create_document,
                         url="documents/create",

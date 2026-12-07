@@ -70,7 +70,8 @@ def example_endpoint_group() -> str:
                         searchable_column_names=["name", "email"],
                         default_sort_column_name="name",
                     ),
-                    # Listed before the posts RestfulApi: the first matching endpoint wins
+                    # Routing picks the most specific match, so "posts/:id/publish" wins over the
+                    # RestfulApi's "posts/:id" regardless of list order
                     clearskies.endpoints.Callable(
                         publish_post,
                         url="posts/:id/publish",

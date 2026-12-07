@@ -139,7 +139,7 @@ DI_CONCEPTS = {
 
         Dependencies can be scoped to different lifetimes:
         - **Singleton** – One instance for the entire application
-        - **Request** – New instance per request
+        - **Request** – Only `input_output` and `endpoint_groups` are per-request (2.3.0, held in a contextvar). Other built classes are cached by the Di container.
         - **Transient** – New instance every time
 
         ## Best Practices

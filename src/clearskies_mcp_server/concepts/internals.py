@@ -61,18 +61,18 @@ INTERNALS_CONCEPTS = {
 
         ### Request Scope
 
-        New instance per request (for web contexts):
+        Built classes are cached by the Di container, so a class such as
+        `RequestContext` is built once and reused. In 2.3.0 only `input_output`
+        and `endpoint_groups` are per-request: they are held in a contextvar
+        (`request_bindings`), so concurrent requests each see their own.
+        Don't store `input_output` on `self` in `__init__` and expect it to
+        stay valid across requests. Inject it into the function that handles the
+        request instead:
 
         ```python
-        class RequestContext:
-            def __init__(self, input_output):
-                self.user_id = input_output.request_headers.get("X-User-ID")
-
-        # Each request gets a fresh RequestContext
-        wsgi = clearskies.contexts.WsgiRef(
-            my_endpoint,
-            classes=[RequestContext],
-        )
+        def my_endpoint(input_output):
+            user_id = input_output.request_headers.get("X-User-ID")
+            return {"user_id": user_id}
         ```
 
         ### Transient Scope
@@ -1059,7 +1059,7 @@ INTERNALS_CONCEPTS = {
         # GET /users          - List users
         # GET /users/{id}     - Get user by ID
         # POST /users         - Create user
-        # PUT /users/{id}     - Update user
+        # PATCH /users/{id}   - Update user (default; PUT only if configured)
         # DELETE /users/{id}  - Delete user
         ```
 
@@ -1158,8 +1158,12 @@ INTERNALS_CONCEPTS = {
 
         - GET → List/Get operations
         - POST → Create operation
-        - PUT/PATCH → Update operation
+        - PATCH → Update operation (default `update_request_methods=["PATCH"]`;
+          PUT only if you configure it)
         - DELETE → Delete operation
+        - HEAD → Handled like GET, with no response body
+        - QUERY → Accepted for searches (SimpleSearch defaults to
+          `["GET", "POST", "QUERY"]`)
 
         ### Custom Method Handling
 
@@ -1192,12 +1196,22 @@ INTERNALS_CONCEPTS = {
 
         ## Route Matching Order
 
-        clearskies matches routes in this order:
+        Since 2.3.0, an EndpointGroup routes to the most specific matching
+        endpoint, regardless of list order:
 
-        1. **Exact matches** - `/users/admin` before `/users/{id}`
-        2. **Specific prefixes** - `/api/v2/users` before `/api/v1/users`
-        3. **Parameter routes** - Routes with parameters
-        4. **Wildcard routes** - Catch-all routes (if configured)
+        1. Only endpoints that fully match both the URL and the request method
+           are candidates.
+        2. At the first differing segment, a literal beats a `:param` / `{param}`
+           (`/users/admin` beats `/users/:id`).
+        3. Exact ties go to the first listed endpoint.
+        4. If nothing matches, the request goes to the most specific nested group
+           whose URL prefix matches, so that group's authentication runs before
+           the 404.
+        5. There are no wildcard routes.
+
+        Pass `route_in_order=True` to EndpointGroup (or RestfulApi) to restore
+        the older "first listed match wins" behavior. Routing decisions are
+        logged at DEBUG on the logger `clearskies.endpoint_group.EndpointGroup`.
 
         ## URL Encoding
 
@@ -1498,10 +1512,18 @@ INTERNALS_CONCEPTS = {
 
         | Parameter | Type | Description |
         |-----------|------|-------------|
+        | `endpoints` | list | List of endpoint instances (or nested groups) |
         | `url` | str | URL prefix for all endpoints in the group |
-        | `endpoints` | list | List of endpoint instances |
-        | `authentication` | auth handler | Shared authentication (optional) |
-        | `cors` | dict | CORS configuration (optional) |
+        | `response_headers` | list | Extra response headers (strings or callables) |
+        | `security_headers` | list | Security headers, e.g. `[Cors(...)]` |
+        | `internal_casing` | str | Casing used internally (default `snake_case`) |
+        | `external_casing` | str | Casing used in requests/responses (default `snake_case`) |
+        | `authentication` | auth handler | Shared authentication (default `Public()`) |
+        | `authorization` | authorization | Shared authorization |
+        | `input_errors_status_code` | int | Status code for input errors (default 200) |
+        | `route_in_order` | bool | Route to the first listed match instead of the most specific (default False) |
+
+        There is no `cors` parameter: use `security_headers=[Cors(...)]`.
 
         ## Complete Example
 
@@ -1712,6 +1734,12 @@ INTERNALS_CONCEPTS = {
             return {"items": []}
         ```
 
+        ### Pagination Headers
+
+        `x-total-count` is sent automatically when the number of results is
+        known (and `x-total-pages` when a limit exists), so you don't need to
+        add them yourself.
+
         ### CORS
 
         ```python
@@ -1762,6 +1790,10 @@ INTERNALS_CONCEPTS = {
         # {"status": "success", "data": [...],
         #  "pagination": {"number_results": 100, "limit": 20, "next_page": {"start": 20}}, ...}
         ```
+
+        On GET responses with a next page, clearskies also sends an RFC 8288
+        header such as `Link: <?limit=20&start=20>; rel="next"`. It is left out
+        on the last page.
 
         For built-in list endpoints, prefer `clearskies.endpoints.List` which
         handles pagination, sorting and filtering for you.
