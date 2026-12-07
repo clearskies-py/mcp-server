@@ -48,18 +48,10 @@ Generates v2 code from v1 project.
 **Example:**
 ```python
 # Preview migration
-result = generate_v2_migration(
-    "/path/to/v1/project",
-    "/path/to/v2/project",
-    dry_run=True
-)
+result = generate_v2_migration("/path/to/v1/project", "/path/to/v2/project", dry_run=True)
 
 # Apply migration
-result = generate_v2_migration(
-    "/path/to/v1/project",
-    "/path/to/v2/project",
-    dry_run=False
-)
+result = generate_v2_migration("/path/to/v1/project", "/path/to/v2/project", dry_run=False)
 ```
 
 ### `map_v1_to_v2(v1_code_snippet: str, context: str = "general")`
@@ -84,7 +76,7 @@ class User(Model):
         return OrderedDict([('name', {'class': String})])
 """
 
-result = map_v1_to_v2(v1_code, context='model')
+result = map_v1_to_v2(v1_code, context="model")
 print(result["v2_code"])
 ```
 
@@ -103,7 +95,7 @@ Explains how a specific concept changed between v1 and v2.
 
 **Example:**
 ```python
-explanation = explain_v1_v2_difference('model')
+explanation = explain_v1_v2_difference("model")
 print(explanation)  # Detailed explanation with examples
 ```
 
@@ -183,16 +175,13 @@ plan.apply(Path("/path/to/v2/project"), dry_run=False)
 import mcp_client
 
 # Analyze
-result = mcp_client.call_tool("analyze_v1_project", {
-    "project_path": "/path/to/v1/project"
-})
+result = mcp_client.call_tool("analyze_v1_project", {"project_path": "/path/to/v1/project"})
 
 # Generate migration
-migration = mcp_client.call_tool("generate_v2_migration", {
-    "project_path": "/path/to/v1/project",
-    "output_path": "/path/to/v2/project",
-    "dry_run": True
-})
+migration = mcp_client.call_tool(
+    "generate_v2_migration",
+    {"project_path": "/path/to/v1/project", "output_path": "/path/to/v2/project", "dry_run": True},
+)
 ```
 
 ## Key Features
@@ -252,7 +241,7 @@ migration = mcp_client.call_tool("generate_v2_migration", {
    migration = generate_v2_migration(
        "/path/to/v1/project",
        "/path/to/v2/project",
-       dry_run=True  # Preview first!
+       dry_run=True,  # Preview first!
    )
    ```
 
@@ -267,7 +256,7 @@ migration = mcp_client.call_tool("generate_v2_migration", {
    migration = generate_v2_migration(
        "/path/to/v1/project",
        "/path/to/v2/project",
-       dry_run=False  # Actually migrate
+       dry_run=False,  # Actually migrate
    )
    ```
 
