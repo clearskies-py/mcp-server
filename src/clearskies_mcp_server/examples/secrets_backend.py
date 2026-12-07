@@ -7,13 +7,14 @@ This module contains a complete example demonstrating how to read secrets throug
 
 
 def example_secrets_backend() -> str:
-    """Complete example of using secrets in clearskies."""
+    """Complete example of using secrets in clearskies, including SecretsBackend."""
     return '''\
 # Secrets Example
 
-clearskies 2.x has no "secrets backend" for models. Secrets are a dependency named
-`secrets` that you bind to a secret manager (for example `clearskies.secrets.Akeyless`)
-and then use from callables, classes, and `SecretBearer` authentication.
+Secrets are a dependency named `secrets` that you bind to a secret manager (for example
+`clearskies.secrets.Akeyless`) and then use from callables, classes, and `SecretBearer`
+authentication. Models can also be stored in the secret manager with `SecretsBackend`
+(see "Storing a Model in Secrets" below).
 
 ## Runnable Example (fake secret manager)
 
@@ -77,6 +78,54 @@ app = clearskies.contexts.Context(
 
 print(app(request_headers={"Authorization": "<YOUR_API_KEY>"}))  # 200, success
 print(app(request_headers={"Authorization": "wrong"}))  # 401, Not Authenticated
+```
+
+## Storing a Model in Secrets (SecretsBackend)
+
+`SecretsBackend` saves each column as its own secret at `<destination_name>/<id>/<column>`.
+The bound manager must implement `get`, `list_secrets`, `upsert`, and `delete`. Queries
+need an `id=` condition (only `=` is supported) and ids cannot contain `/`.
+
+```python
+import clearskies
+
+
+class DictSecrets(clearskies.secrets.Secrets):
+    values: dict = {}
+
+    def get(self, path, silent_if_not_found=False, refresh=False, json_path=None, kind=None):
+        return self.values[path]
+
+    def list_secrets(self, path):
+        return [p for p in self.values if p.startswith(path)]
+
+    def upsert(self, path, value):
+        self.values[path] = value
+
+    def delete(self, path):
+        return self.values.pop(path, None) is not None
+
+
+class ApiCredential(clearskies.Model):
+    id_column_name = "id"
+    backend = clearskies.backends.SecretsBackend()
+
+    id = clearskies.columns.String()
+    api_key = clearskies.columns.String()
+
+
+def store(api_credentials: ApiCredential):
+    api_credentials.create({"id": "my-service", "api_key": "<YOUR_API_KEY>"})
+    found = api_credentials.find("id=my-service")
+    return {"api_key": found.api_key}  # stored as api_credentials/my-service/api_key
+
+
+app = clearskies.contexts.Context(
+    clearskies.endpoints.Callable(store),
+    classes=[ApiCredential],
+    bindings={"secrets": DictSecrets()},
+)
+print(app())
 ```
 
 ## Production: Akeyless

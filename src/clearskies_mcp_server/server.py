@@ -385,7 +385,7 @@ mcp.resource(
 mcp.resource(
     "clearskies://docs/secrets-backend",
     name="docs_secrets_backend",
-    description="Documentation about secrets in clearskies: the secrets dependency, Akeyless, and SecretBearer.",
+    description="Documentation about secrets in clearskies: the secrets dependency, SecretsBackend, Akeyless, and SecretBearer.",
 )(docs_secrets_backend)
 
 # Phase 6.1: Backend Foundations
@@ -582,7 +582,7 @@ mcp.resource(
 mcp.resource(
     "clearskies://examples/secrets-backend",
     name="example_secrets_backend",
-    description="Example of reading secrets and using SecretBearer with a secret manager in clearskies.",
+    description="Example of reading secrets, storing a model with SecretsBackend, and using SecretBearer in clearskies.",
 )(example_secrets_backend)
 
 # Module resources

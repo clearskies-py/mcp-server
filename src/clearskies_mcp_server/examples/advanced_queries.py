@@ -420,6 +420,7 @@ def example_advanced_queries() -> str:
         | `where("col=val")` | Exact match | `users.where("status=active")` |
         | `where("col>val")` | Comparison | `orders.where("amount>100")` |
         | `where("col IN (a,b,c)")` | Multiple values | `users.where("country IN (US,CA)")` |
+        | `where("col NOT IN (a,b,c)")` | Exclude values | `users.where("country NOT IN (US,CA)")` |
         | `where("col is null")` | NULL check | `users.where("last_login is null")` |
         | `where("col like %x")` | Pattern match (SQL `%`/`_`; MemoryBackend matches case-insensitively) | `users.where("email like %@gmail.com")` |
         | `sort_by("col", "asc")` | Sorting | `users.sort_by("name", "asc")` |

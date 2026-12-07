@@ -201,6 +201,7 @@ CORE_CONCEPTS = {
         - **CursorBackend** – SQL databases (MySQL, PostgreSQL) via cursor objects
         - **ApiBackend** – REST API integration (your model becomes an API client)
         - **GraphqlBackend** – GraphQL API integration
+        - **SecretsBackend** – Stores records as secrets in the bound `secrets` manager
 
         ## Example
 

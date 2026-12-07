@@ -491,10 +491,38 @@ ADVANCED_CONCEPTS = {
     "secrets_backend": textwrap.dedent("""\
         # Secrets in clearskies
 
-        clearskies 2.x does not store models in a secrets manager (`SecretsBackend` is not
-        exported from `clearskies.backends` and should not be used). Instead, secrets are a
-        dependency named `secrets`: bind a secret manager once, then read secrets wherever
-        they are needed.
+        Secrets are a dependency named `secrets`: bind a secret manager once, then read
+        secrets wherever they are needed. To store whole models in the secret manager, use
+        `clearskies.backends.SecretsBackend` (see below).
+
+        ## SecretsBackend
+
+        `SecretsBackend` stores each record as one secret per column under
+        `<destination_name>/<id>/<column>`, using the injected `secrets` dependency
+        (it calls `list_secrets`, `get`, `upsert`, and `delete`, so the bound manager must
+        implement them).
+
+        ```python
+        import clearskies
+
+        class ApiCredential(clearskies.Model):
+            id_column_name = "id"
+            backend = clearskies.backends.SecretsBackend()
+
+            id = clearskies.columns.String()
+            api_key = clearskies.columns.String()
+
+        # stored at "api_credentials/<id>/api_key"; get it back with
+        # api_credentials.find("id=my-service")
+        ```
+
+        Limits:
+
+        - Queries must include an `id=` condition; the only operator allowed is `=`
+        - `count()` returns 0 or 1
+        - `create` requires the id in the data (ids are not auto-generated)
+        - Ids cannot be empty or contain `/`
+        - Values are stored as strings
 
         ## Secret Managers
 

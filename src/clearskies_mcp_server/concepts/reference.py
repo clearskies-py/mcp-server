@@ -179,7 +179,7 @@ REFERENCE_CONCEPTS = {
         user_id = columns.BelongsToId(
             User,                              # parent_model_class (or a ModelClassReference)
             readable_parent_columns=["id", "name"],  # Parent columns returned in API output
-            join_type=None,                    # "LEFT" or "INNER" for joins
+            join_type=None,                    # "LEFT" (default), "INNER", or "RIGHT"
             where=[],                          # Conditions restricting allowed parents
         )
         ```
@@ -332,6 +332,8 @@ REFERENCE_CONCEPTS = {
             default_limit=20,                    # Default page size
             maximum_limit=100,                   # Maximum page size
             id_column_name="id",                 # ID column for routes
+            update_request_methods=["PATCH"],    # Default ["PATCH"]; also allows PUT/POST/GET/DELETE
+            route_in_order=False,                # True = route by child list order (see EndpointGroup)
             authentication=clearskies.authentication.Public(),  # Authentication handler
         )
         ```
@@ -342,6 +344,12 @@ REFERENCE_CONCEPTS = {
         - `POST /users` - Create user
         - `PATCH /users/{id}` - Update user
         - `DELETE /users/{id}` - Delete user
+
+        The `*_request_methods` parameters (`create_`, `update_`, `delete_`, `get_`, `list_`)
+        change which HTTP methods reach each operation. `list_request_methods` defaults to
+        `["GET", "POST", "QUERY"]`. `request_methods` on any endpoint accepts `GET`, `POST`,
+        `PUT`, `DELETE`, `PATCH`, and `QUERY`; `HEAD` requests are handled like `GET` and
+        the response body is dropped.
 
         ## List
 
@@ -364,6 +372,11 @@ REFERENCE_CONCEPTS = {
 
         **Generated Routes:**
         - `GET /users` - List all users
+
+        **List response headers:** when a next page exists, the response carries
+        `Link: <?limit=2&start=2>; rel="next"` (relative to the requested URL, query
+        parameters kept). When the backend can count, `X-Total-Count` and `X-Total-Pages`
+        are also sent. `HEAD` requests return just the headers, with no body.
 
         ## Get
 
@@ -486,6 +499,7 @@ REFERENCE_CONCEPTS = {
                 ),
             ],
             authentication=clearskies.authentication.Public(),  # Shared authentication
+            route_in_order=False,                # Default: most specific URL wins
         )
         ```
 
@@ -493,6 +507,12 @@ REFERENCE_CONCEPTS = {
         - `GET /api/v1/users` - List users
         - `GET /api/v1/orders` - List orders
         - etc.
+
+        **Routing (2.3.0+):** by default list order does not matter. A request goes to the
+        endpoint whose URL fully matches; if several match, the most specific wins (at the
+        first differing path segment a literal like `special` beats a parameter like `:id`;
+        exact ties go to the endpoint listed first). With `route_in_order=True` (bool,
+        default `False`, on `EndpointGroup` and `RestfulApi`), list order decides instead.
 
         ## Mygrations
 

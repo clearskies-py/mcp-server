@@ -19,6 +19,7 @@ DATA_CONCEPTS = {
         users.where("name=Bob")
         users.where("age>=18")
         users.where("status IN (pending,approved)")
+        users.where("status NOT IN (deleted,banned)")
         users.where("email is not null")
 
         # Type-safe conditions via column methods
@@ -27,9 +28,9 @@ DATA_CONCEPTS = {
         ```
 
         ## Supported Operators
-        `=`, `!=`, `<=>`, `<=`, `>=`, `>`, `<`, `in`, `is null`, `is not null`, `like`
+        `=`, `!=`, `<=>`, `<=`, `>=`, `>`, `<`, `in`, `not in`, `is null`, `is not null`, `like`, `not like`
 
-        `IN` takes a parenthesized list: `status IN (pending,approved)`. `like` / `not like`
+        `IN` / `NOT IN` take a parenthesized list: `status IN (pending,approved)`. `like` / `not like`
         use SQL semantics, and MemoryBackend emulates them: `%` and `_` wildcards, `\\`
         escapes them, the pattern must match the whole value, matching is case-insensitive,
         and NULL never matches.

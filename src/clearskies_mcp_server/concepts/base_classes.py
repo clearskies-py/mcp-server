@@ -936,6 +936,9 @@ BASE_CLASS_CONCEPTS = {
 
         class ApiBackend(Backend, InjectableProperties):
             pass
+
+        class SecretsBackend(Backend, InjectableProperties):
+            pass
         ```
 
         **Capabilities**:
