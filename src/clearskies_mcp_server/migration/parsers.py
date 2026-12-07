@@ -227,7 +227,7 @@ class HandlerParser:
                 key = key_node.value
                 value = self._extract_value(value_node)
                 result[key] = value
-        return result  # ty: ignore[invalid-return-type]
+        return result  # ty: ignore[invalid-explicit-return]
 
     def _extract_value(self, node: ast.AST) -> Any:
         """Extract value from AST node."""
@@ -520,7 +520,7 @@ class DIPatternDetector:
         if node.args:
             first_arg = node.args[0]
             if isinstance(first_arg, ast.Constant):
-                return first_arg.value  # ty: ignore[invalid-return-type]
+                return first_arg.value  # ty: ignore[invalid-explicit-return]
             if isinstance(first_arg, ast.Name):
                 return first_arg.id
         return None
