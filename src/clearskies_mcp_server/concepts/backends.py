@@ -89,7 +89,7 @@ BACKEND_CONCEPTS = {
             email = columns.Email()
 
         def test_create_user():
-            # Each test gets a fresh MemoryBackend
+            # Tables are shared per process (see "Clearing Data Between Tests")
             users = User()
 
             # Create a user
@@ -138,22 +138,26 @@ BACKEND_CONCEPTS = {
 
         ## Clearing Data Between Tests
 
-        For test isolation, you can clear the backend:
+        Tables live in a class-level store (`MemoryBackend._tables`) keyed by table name.
+        Every `MemoryBackend` instance shares it, and clearskies 2.3.0 no longer wipes it
+        when a backend is constructed. Data therefore persists for the whole process, and
+        creating a new `MemoryBackend()` does not isolate tests. To isolate tests, clear
+        the shared store after each test:
 
         ```python
+        import clearskies
         import pytest
 
         @pytest.fixture(autouse=True)
         def clear_memory_backend():
-            # Setup: nothing needed
             yield
-            # Teardown: clear the backend
-            User.backend.clear()
+            clearskies.backends.MemoryBackend.clear_table_cache()
         ```
 
         ## Sharing Data Across Models
 
-        Multiple models can share the same MemoryBackend instance:
+        All models share the same table store, whether or not they share a backend instance
+        (tables are keyed by each model's `destination_name`):
 
         ```python
         # Shared backend instance
@@ -198,10 +202,10 @@ BACKEND_CONCEPTS = {
         ## Best Practices
 
         1. **Use for testing**: MemoryBackend is perfect for unit tests
-        2. **Clear between tests**: Ensure test isolation
+        2. **Clear between tests**: Use an autouse fixture that calls `MemoryBackend.clear_table_cache()`
         3. **Don't use in production**: Use CursorBackend or ApiBackend
         4. **Keep datasets small**: Memory is limited
-        5. **Share backends carefully**: Consider isolation requirements
+        5. **Don't rely on separate instances for isolation**: all `MemoryBackend` instances share one table store; call `MemoryBackend.clear_table_cache()`
     """),
     "backend_cursor": textwrap.dedent("""\
         # CursorBackend Deep Dive
@@ -254,7 +258,7 @@ BACKEND_CONCEPTS = {
 
         Bind a clearskies cursor (`clearskies.cursors.Mysql`, `Postgresql`, `Sqlite`, or a
         `clearskies.cursors.from_environment` class). A raw DB-API cursor or connection
-        (pymysql, sqlite3, psycopg2) raises a clear `TypeError` when the backend first uses it.
+        (pymysql, sqlite3, psycopg) raises a clear `TypeError` when the backend first uses it.
 
         ```python
         import clearskies
@@ -397,17 +401,22 @@ BACKEND_CONCEPTS = {
         ### PostgreSQL
 
         ```python
-        # PostgreSQL-specific connection
-        import psycopg2
-        import psycopg2.extras
+        # PostgreSQL cursor (uses psycopg v3 under the hood)
+        import clearskies
 
-        connection = psycopg2.connect(
-            host="localhost",
-            user="postgres",
+        cursor = clearskies.cursors.Postgresql(
+            hostname="localhost",
+            username="postgres",
             password="password",
             database="myapp",
+            # cert_path="/path/to/ca.pem",  # optional: enables sslmode=verify-ca
         )
-        cursor = connection.cursor(cursor_factory=psycopg2.extras.DictCursor)
+
+        # The backend fetches its cursor from DI (dependency name "cursor" by default)
+        context = clearskies.contexts.Cli(
+            clearskies.endpoints.Callable(my_function),
+            bindings={"cursor": cursor},
+        )
         ```
 
         ### SQLite
@@ -543,7 +552,7 @@ BACKEND_CONCEPTS = {
         # MySQL (pymysql) - %s style
         cursor.execute("SELECT * FROM users WHERE id = %s", [user_id])
 
-        # PostgreSQL (psycopg2) - %s style
+        # PostgreSQL (psycopg) - %s style
         cursor.execute("SELECT * FROM users WHERE id = %s", [user_id])
 
         # SQLite - ? style

@@ -58,7 +58,7 @@ def example_restful_api() -> str:
         curl 'http://localhost:8080/users/<uuid>'
 
         # Update
-        curl -X PUT 'http://localhost:8080/users/<uuid>' -d '{"age": 29}'
+        curl -X PATCH 'http://localhost:8080/users/<uuid>' -d '{"age": 29}'
 
         # Delete
         curl -X DELETE 'http://localhost:8080/users/<uuid>'

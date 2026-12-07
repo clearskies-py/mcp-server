@@ -57,12 +57,19 @@ def example_testing() -> str:
         ## tests/test_models.py
 
         ```python
+        import clearskies
         import pytest
         from models.user import User
 
+        # MemoryBackend tables are shared by all instances and persist for the whole
+        # process, so clear them after every test.
+        @pytest.fixture(autouse=True)
+        def clear_memory_backend():
+            yield
+            clearskies.backends.MemoryBackend.clear_table_cache()
+
         class TestUserModel:
             def setup_method(self):
-                # Fresh model instance for each test
                 self.users = User()
 
             def test_create_user(self):
@@ -133,6 +140,11 @@ def example_testing() -> str:
         import clearskies
         from models.user import User
 
+        @pytest.fixture(autouse=True)
+        def clear_memory_backend():
+            yield
+            clearskies.backends.MemoryBackend.clear_table_cache()
+
         class TestUserEndpoints:
             def setup_method(self):
                 self.endpoint = clearskies.endpoints.RestfulApi(
@@ -144,12 +156,13 @@ def example_testing() -> str:
                     searchable_column_names=["name", "email"],
                     default_sort_column_name="name",
                 )
-                self.cli = clearskies.contexts.Cli(self.endpoint, classes=[User])
+                # A context is callable and returns (status_code, body, response_headers)
+                self.context = clearskies.contexts.Context(self.endpoint, classes=[User])
 
             def test_create_via_api(self):
-                result = self.cli.execute_test(
-                    method="POST",
-                    path="/users",
+                status_code, result, _ = self.context(
+                    request_method="POST",
+                    url="users",
                     body={"name": "Jane", "email": "jane@example.com", "age": 28},
                 )
 
@@ -160,40 +173,41 @@ def example_testing() -> str:
 
             def test_list_users(self):
                 # Create some users first
-                self.cli.execute_test(
-                    method="POST",
-                    path="/users",
+                self.context(
+                    request_method="POST",
+                    url="users",
                     body={"name": "Alice", "email": "alice@example.com"},
                 )
-                self.cli.execute_test(
-                    method="POST",
-                    path="/users",
+                self.context(
+                    request_method="POST",
+                    url="users",
                     body={"name": "Bob", "email": "bob@example.com"},
                 )
 
-                result = self.cli.execute_test(
-                    method="GET",
-                    path="/users",
+                status_code, result, _ = self.context(
+                    request_method="GET",
+                    url="users",
                 )
 
                 assert result["status"] == "success"
                 assert len(result["data"]) == 2
 
             def test_search_users(self):
-                self.cli.execute_test(
-                    method="POST",
-                    path="/users",
+                self.context(
+                    request_method="POST",
+                    url="users",
                     body={"name": "Alice Smith", "email": "alice@example.com"},
                 )
-                self.cli.execute_test(
-                    method="POST",
-                    path="/users",
+                self.context(
+                    request_method="POST",
+                    url="users",
                     body={"name": "Bob Jones", "email": "bob@example.com"},
                 )
 
-                result = self.cli.execute_test(
-                    method="GET",
-                    path="/users?name=Alice",
+                status_code, result, _ = self.context(
+                    request_method="GET",
+                    url="users",
+                    query_parameters={"name": "Alice"},
                 )
 
                 assert result["status"] == "success"
@@ -201,9 +215,9 @@ def example_testing() -> str:
                 assert result["data"][0]["name"] == "Alice Smith"
 
             def test_validation_errors(self):
-                result = self.cli.execute_test(
-                    method="POST",
-                    path="/users",
+                status_code, result, _ = self.context(
+                    request_method="POST",
+                    url="users",
                     body={"email": "invalid"},  # Missing name, invalid email
                 )
 

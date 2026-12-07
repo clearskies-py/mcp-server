@@ -289,7 +289,7 @@ def example_pivot_data() -> str:
         ### Update Order Line Items
 
         ```bash
-        curl -X PUT http://localhost:9090/orders/order-uuid \\
+        curl -X PATCH http://localhost:9090/orders/order-uuid \\
           -H "Content-Type: application/json" \\
           -d \'{
             "product_ids_with_data": [

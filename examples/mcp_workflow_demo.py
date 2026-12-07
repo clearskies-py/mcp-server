@@ -234,7 +234,7 @@ def demo_usage():
     curl 'http://localhost:8080/api/blog-posts/<uuid>'
 
     # Update
-    curl -X PUT 'http://localhost:8080/api/blog-posts/<uuid>' -d '{
+    curl -X PATCH 'http://localhost:8080/api/blog-posts/<uuid>' -d '{
         "published": true
     }'
 

@@ -62,6 +62,10 @@ def example_api_backend() -> str:
         request and read the count via the count adapter. It also adds `number_results`
         to endpoint pagination. With `can_count=False`, `len()` raises `NotImplementedError`.
 
+With the default adapters and `can_count=True`, an `ApiBackend` can page through and count
+another clearskies API: clearskies list endpoints send `Link` (`rel="next"`) and `X-Total-Count`
+headers, and answer `HEAD` requests with headers only.
+
         ```python
         from clearskies.backends import adapters
 

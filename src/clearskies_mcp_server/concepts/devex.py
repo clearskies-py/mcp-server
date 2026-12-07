@@ -251,6 +251,10 @@ DEVEX_CONCEPTS = {
         test_users = TestUser()
         user = test_users.create({"name": "Test"})
         assert user.name == "Test"
+
+        # MemoryBackend tables are shared by all instances and persist for the
+        # whole process, so clear them when the test is done
+        clearskies.backends.MemoryBackend.clear_table_cache()
         ```
 
         ## Getting Help
@@ -457,10 +461,18 @@ DEVEX_CONCEPTS = {
         ### Use MemoryBackend for Unit Tests
 
         ```python
+        import clearskies
         import pytest
 
         class TestUser(User):
             backend = clearskies.backends.MemoryBackend()
+
+        # MemoryBackend tables are class-level and shared by every instance, so a new
+        # MemoryBackend() does not isolate tests. Clear them after each test.
+        @pytest.fixture(autouse=True)
+        def clear_memory_backend():
+            yield
+            clearskies.backends.MemoryBackend.clear_table_cache()
 
         def test_create_user():
             users = TestUser()
@@ -682,16 +694,16 @@ DEVEX_CONCEPTS = {
             print(f"Programming error: {e}")
         ```
 
-        ### PostgreSQL (psycopg2)
+        ### PostgreSQL (psycopg)
 
         ```python
-        import psycopg2
+        import psycopg
 
         try:
             users.create({"email": "test@example.com"})
-        except psycopg2.IntegrityError as e:
+        except psycopg.IntegrityError as e:
             print(f"Integrity error: {e}")
-        except psycopg2.OperationalError as e:
+        except psycopg.OperationalError as e:
             print(f"Operational error: {e}")
         ```
 
