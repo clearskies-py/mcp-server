@@ -80,3 +80,24 @@ def test_every_endpoint_type_accepts_its_required_args_via_extra_options():
         assert not generation.generate_endpoint(
             name, "User", extra_options={"to_call": "lambda: {}"} if name == "Callable" else None
         ).startswith(f"Error: Unknown endpoint type")
+
+
+def test_generate_endpoint_accepts_empty_searchable_column_names():
+    code = generation.generate_endpoint(
+        "RestfulApi",
+        "User",
+        url="users",
+        readable_column_names=["id", "name"],
+        writeable_column_names=["name"],
+        sortable_column_names=["name"],
+        searchable_column_names=[],
+        default_sort_column_name="name",
+    )
+    assert not code.startswith("Error")
+    assert "searchable_column_names=[]," in code
+
+
+def test_generate_endpoint_group_route_in_order_only_when_true():
+    endpoints = [{"type": "Callable", "url": "ping"}]
+    assert "route_in_order" not in generation.generate_endpoint_group(endpoints=endpoints)
+    assert "    route_in_order=True," in generation.generate_endpoint_group(endpoints=endpoints, route_in_order=True)

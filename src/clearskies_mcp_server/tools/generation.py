@@ -215,7 +215,7 @@ def generate_endpoint(
         "searchable_column_names": searchable_column_names,
         "default_sort_column_name": default_sort_column_name,
     }.items():
-        if value:
+        if value or value == []:
             provided.add(arg)
     required = [
         name
@@ -240,7 +240,7 @@ def generate_endpoint(
         opts.append(f"    writeable_column_names={repr(writeable_column_names)},")
     if sortable_column_names:
         opts.append(f"    sortable_column_names={repr(sortable_column_names)},")
-    if searchable_column_names:
+    if searchable_column_names is not None:
         opts.append(f"    searchable_column_names={repr(searchable_column_names)},")
     if default_sort_column_name:
         opts.append(f'    default_sort_column_name="{default_sort_column_name}",')
@@ -311,6 +311,7 @@ def generate_endpoint_group(
     url: str = "",
     endpoints: list[dict] | None = None,
     authentication: str = "",
+    route_in_order: bool = False,
 ) -> str:
     """Generate a clearskies EndpointGroup configuration.
 
@@ -329,6 +330,8 @@ def generate_endpoint_group(
             - extra_options (dict, optional): Additional endpoint options
         authentication: Authentication configuration for all endpoints in the group
             (e.g. 'clearskies.authentication.SecretBearer(environment_key="MY_SECRET")').
+        route_in_order: Route to the first matching endpoint in list order instead of the
+            most specific match (clearskies 2.3.0+).
     """
     endpoints = endpoints or []
 
@@ -339,6 +342,9 @@ def generate_endpoint_group(
 
     if authentication:
         parts.append(f"    authentication={authentication},")
+
+    if route_in_order:
+        parts.append("    route_in_order=True,")
 
     if endpoints:
         parts.append("    endpoints=[")
