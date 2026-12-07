@@ -45,3 +45,8 @@ def module_akeyless() -> str:
         + "\n\n---\n\n"
         + explain_module("clearskies-akeyless-custom-producer")
     )
+
+
+def module_kubernetes() -> str:
+    """Documentation for the clearskies-kubernetes module."""
+    return get_module_info("clearskies-kubernetes") + "\n\n---\n\n" + explain_module("clearskies-kubernetes")

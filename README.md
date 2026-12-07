@@ -198,6 +198,7 @@ uv pip install clear-skies-mcp-server
 | `clearskies://modules/cortex`   | clearskies-cortex module                   |
 | `clearskies://modules/snyk`     | clearskies-snyk module                     |
 | `clearskies://modules/akeyless` | clearskies-akeyless-custom-producer module |
+| `clearskies://modules/kubernetes` | clearskies-kubernetes module                |
 
 ### Style Resources
 

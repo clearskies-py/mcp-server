@@ -50,6 +50,13 @@ KNOWN_MODULES: dict[str, dict] = {
         "pypi_url": "https://pypi.org/project/clear-skies-akeyless-custom-producer/",
         "optional_dep_name": "akeyless",
     },
+    "clearskies-kubernetes": {
+        "package": "clear-skies-kubernetes",
+        "import": "clearskies_kubernetes",
+        "description": "Kubernetes integration for clearskies – backends and models for pods, services, ingresses, namespaces, and Helm releases/revisions.",
+        "pypi_url": "https://pypi.org/project/clear-skies-kubernetes/",
+        "optional_dep_name": "kubernetes",
+    },
 }
 
 
@@ -255,6 +262,35 @@ wsgi()
 ## Available Endpoints
 - **NoInput** – For producers that don't need user input
 - **WithInput** – For producers that accept user-provided parameters
+""",
+    "clearskies-kubernetes": """\
+# clearskies-kubernetes Usage Guide
+
+## Installation
+```bash
+pip install clear-skies-kubernetes
+# Or with clearskies-mcp:
+pip install clear-skies-mcp-server[kubernetes]
+```
+
+## Listing Pods
+
+```python
+import clearskies
+from clearskies_kubernetes.models import Pod
+
+def list_pods(pod: Pod):
+    for item in pod:
+        print(item.name)
+
+cli = clearskies.contexts.Cli(
+    clearskies.endpoints.Callable(list_pods),
+    classes=[Pod],
+)
+```
+
+## Available Models
+`Namespace`, `Pod`, `Service`, `HelmRelease`, `HelmRevision`
 """,
 }
 

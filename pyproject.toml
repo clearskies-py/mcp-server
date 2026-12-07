@@ -32,6 +32,7 @@ gitlab = ["clear-skies-gitlab>=2.0.0"]
 cortex = ["clear-skies-cortex>=2.0.0"]
 snyk = ["clear-skies-snyk>=2.0.0"]
 akeyless = ["clear-skies-akeyless-custom-producer>=2.0.0"]
+kubernetes = ["clear-skies-kubernetes>=0.9.3"]
 
 # Install all extension modules (excluding graphql which is not on PyPI)
 all = [
@@ -40,6 +41,7 @@ all = [
     "clear-skies-cortex>=2.0.0",
     "clear-skies-snyk>=2.0.0",
     "clear-skies-akeyless-custom-producer>=2.0.0",
+    "clear-skies-kubernetes>=0.9.3",
 ]
 
 [project.scripts]

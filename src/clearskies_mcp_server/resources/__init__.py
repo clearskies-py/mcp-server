@@ -94,6 +94,7 @@ from .modules import (
     module_cortex,
     module_gitlab,
     module_graphql,
+    module_kubernetes,
     module_snyk,
     modules_overview,
 )
@@ -188,6 +189,7 @@ __all__ = [
     "module_cortex",
     "module_snyk",
     "module_akeyless",
+    "module_kubernetes",
     # Style resources
     "style_docstrings",
     # Migration resources (v1 → v2)

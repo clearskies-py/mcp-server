@@ -94,6 +94,7 @@ from .resources import (
     module_cortex,
     module_gitlab,
     module_graphql,
+    module_kubernetes,
     module_snyk,
     # Module resources
     modules_overview,
@@ -612,6 +613,11 @@ mcp.resource(
     name="module_akeyless",
     description="Documentation for the clearskies-akeyless-custom-producer module.",
 )(module_akeyless)
+mcp.resource(
+    "clearskies://modules/kubernetes",
+    name="module_kubernetes",
+    description="Documentation for the clearskies-kubernetes module.",
+)(module_kubernetes)
 
 # Style resources
 mcp.resource(
