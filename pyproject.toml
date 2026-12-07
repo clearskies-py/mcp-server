@@ -84,6 +84,7 @@ dev = [
     "pytest-cov>=6.2.1",
     "ruff>=0.12.10",
     "pytest-asyncio>=0.21.0",
+    "ty>=1.2.0",
 ]
 docs = [
     "clear-skies-doc-builder>=2.0.12",
