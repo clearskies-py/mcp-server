@@ -5,7 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.7] - 2026-12-07
+
+### Added
+- Add the clearskies-kubernetes module
+- Support route_in_order and empty searchable columns
+
+### Changed
+- Rename deprecated rules
+- Update dependencies
+- Update to latest version
+- Format the migration README code examples
+- Document clearskies 2.3.0 routing and request handling
+- Document clearskies 2.3.0 SecretsBackend, NOT IN and list headers
+
+### Fixed
+- Fix MemoryBackend isolation, PostgreSQL and PUT examples
+
 ## [1.1.6] - 2026-10-20
+
+### Changed
+- Bump version to v1.1.6 by @github-actions[bot]
 
 ### Fixed
 - Make ty pass on all supported Python versions
@@ -80,6 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## New Contributors
 * @github-actions[bot] made their first contribution
 * @ made their first contribution
+[1.1.7]: https://github.com/clearskies-py/mcp-server/compare/v1.1.6..v1.1.7
 [1.1.6]: https://github.com/clearskies-py/mcp-server/compare/v1.1.5..v1.1.6
 [1.1.5]: https://github.com/clearskies-py/mcp-server/compare/v1.1.4..v1.1.5
 [1.1.4]: https://github.com/clearskies-py/mcp-server/compare/v1.1.3..v1.1.4
