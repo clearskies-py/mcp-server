@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import inspect
 import unittest
-from typing import Any
 from unittest.mock import MagicMock, Mock, patch
 
 from clearskies_mcp_server import introspection

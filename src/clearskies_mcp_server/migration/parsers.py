@@ -18,8 +18,6 @@ class ModelParser:
 
     def parse_file(self, file_path: Path) -> list["ModelDefinition"]:
         """Parse model definitions from a Python file."""
-        from .models import ModelDefinition
-
         try:
             content = file_path.read_text()
             tree = ast.parse(content)
@@ -50,7 +48,7 @@ class ModelParser:
     def _parse_model_class(self, node: ast.ClassDef, file_path: Path) -> "ModelDefinition | None":
         """Parse a model class definition."""
         from .mixin_detector import MixinDetector
-        from .models import DIUsage, InitParam, MixinConfig, ModelDefinition
+        from .models import InitParam, MixinConfig, ModelDefinition
         from .parsers import ConfigParser, DIPatternDetector
 
         model_def = ModelDefinition(
@@ -109,8 +107,6 @@ class ModelParser:
 
     def _parse_columns_configuration(self, func_def: ast.FunctionDef) -> list["ColumnDefinition"]:
         """Parse columns_configuration method to extract column definitions."""
-        from .models import ColumnDefinition
-
         columns = []
 
         for stmt in func_def.body:
@@ -184,8 +180,6 @@ class HandlerParser:
 
     def parse_file(self, file_path: Path) -> list["HandlerDefinition"]:
         """Parse handler definitions from a Python file."""
-        from .models import HandlerDefinition
-
         try:
             content = file_path.read_text()
             tree = ast.parse(content)

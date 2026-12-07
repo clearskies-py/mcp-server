@@ -9,8 +9,7 @@ import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    import ast as ast_types
-    from collections.abc import Sequence
+    pass
 
 
 class ImportOrganizer:

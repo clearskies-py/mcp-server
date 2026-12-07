@@ -5,12 +5,10 @@ This module contains tools for documenting clearskies extension modules
 using dynamic discovery to introspect installed modules.
 """
 
-import textwrap
 from typing import Optional
 
 from ..known_modules import (
     KNOWN_MODULES,
-    MODULE_EXAMPLES,
     get_install_command,
     get_module_example,
     get_optional_install_command,

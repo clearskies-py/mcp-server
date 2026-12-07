@@ -47,6 +47,7 @@ Generated Output:
 
 import clearskies
 from clearskies import columns
+from clearskies.validators import Required
 
 
 class BlogPost(clearskies.Model):
@@ -54,9 +55,9 @@ class BlogPost(clearskies.Model):
     backend = clearskies.backends.MemoryBackend()
 
     id = columns.Uuid()
-    title = columns.String(required=True)
+    title = columns.String(validators=[Required()])
     content = columns.String()
-    author_email = columns.Email(required=True)
+    author_email = columns.Email(validators=[Required()])
     published = columns.Boolean(default=False)
     created = columns.Created()
     updated = columns.Updated()
@@ -103,14 +104,19 @@ Generated Output:
 """
 
 
+class BlogPostReference(clearskies.model.ModelClassReference):
+    def get_model_class(self):
+        return BlogPostWithAuthor
+
+
 class Author(clearskies.Model):
     id_column_name = "id"
     backend = clearskies.backends.MemoryBackend()
 
     id = columns.Uuid()
-    name = columns.String(required=True)
-    email = columns.Email(required=True)
-    posts = columns.HasMany(parent_models_class="BlogPost")
+    name = columns.String(validators=[Required()])
+    email = columns.Email(validators=[Required()])
+    posts = columns.HasMany(child_model_class=BlogPostReference)
 
 
 class BlogPostWithAuthor(clearskies.Model):
@@ -118,7 +124,7 @@ class BlogPostWithAuthor(clearskies.Model):
     backend = clearskies.backends.MemoryBackend()
 
     id = columns.Uuid()
-    title = columns.String(required=True)
+    title = columns.String(validators=[Required()])
     content = columns.String()
     author_id = columns.BelongsToId(parent_model_class=Author)
     author = columns.BelongsToModel(belongs_to_column_name="author_id")
@@ -182,7 +188,7 @@ simple_app = clearskies.contexts.WsgiRef(
 
 # Application with models that have relationships
 relationship_app = clearskies.contexts.WsgiRef(
-    clearskies.endpoints.EndpointGroup(
+    clearskies.EndpointGroup(
         url="/api",
         endpoints=[
             clearskies.endpoints.RestfulApi(
@@ -190,6 +196,8 @@ relationship_app = clearskies.contexts.WsgiRef(
                 model_class=Author,
                 readable_column_names=["id", "name", "email"],
                 writeable_column_names=["name", "email"],
+                sortable_column_names=["name", "email"],
+                searchable_column_names=["name", "email"],
                 default_sort_column_name="name",
             ),
             clearskies.endpoints.RestfulApi(
@@ -197,6 +205,8 @@ relationship_app = clearskies.contexts.WsgiRef(
                 model_class=BlogPostWithAuthor,
                 readable_column_names=["id", "title", "content", "author_id", "author", "published"],
                 writeable_column_names=["title", "content", "author_id", "published"],
+                sortable_column_names=["title", "published"],
+                searchable_column_names=["title", "content"],
                 default_sort_column_name="title",
             ),
         ],

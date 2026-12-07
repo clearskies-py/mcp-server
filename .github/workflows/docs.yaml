@@ -33,8 +33,9 @@ jobs:
           enable-cache: true
       - name: Publish
         run: |
-            uv sync --all-groups --all-extras
+            uv sync --locked --all-groups --all-extras
             uv add clear-skies-doc-builder --group doc
+            export PYTHONPATH="$PWD/src"
             cd docs/python
             uv run build.py
             sudo apt update
@@ -46,7 +47,7 @@ jobs:
             sudo bundle install
             sudo bundle exec jekyll build
             cd _site
-            aws s3 sync --delete . s3://clearskies.info/modules/clear-skies-mcp-server/
+            aws s3 sync --delete . s3://clearskies.info/modules/clear-skies-mcp/
             cd ../../python
             aws s3 cp s3://clearskies.info/modules/manifest.json . || touch manifest.json
             uv run update_manifest.py --pyproject_file=../../pyproject.toml --modules_location=modules

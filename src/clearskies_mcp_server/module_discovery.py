@@ -11,7 +11,7 @@ import importlib.metadata
 import inspect
 import json
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Optional
 
 # ---------------------------------------------------------------------------
 # Component categories to discover (matching introspection.py categories)

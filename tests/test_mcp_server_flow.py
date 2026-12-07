@@ -9,8 +9,6 @@ by the clearskies MCP server, including:
 - Model and endpoint generation
 """
 
-import pytest
-
 
 class TestColumnListing:
     """Test listing available column types."""
